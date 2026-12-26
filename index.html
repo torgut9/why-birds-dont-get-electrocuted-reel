@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Why Birds Don't Get Electrocuted on Power Lines — 3D Cel-Shaded Reel</title>
+    <script src="assets/gsap.min.js"></script>
+    <script src="assets/three.min.js"></script>
+    <script src="assets/cel_world_base.js"></script>
+    <script src="assets/captions.js"></script>
+    <script src="assets/world3d.js"></script>
+    <style>
+      :root {
+        --ink: #141b2d;
+        --gold: #ffc42e;
+        --gold-hi: #ffe066;
+        --cyan: #2ea8ff;
+        --red: #ff4b4b;
+        --green: #22c55e;
+        --font-ui: "Segoe UI", Arial, sans-serif;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #52b2f8;
+        font-family: var(--font-ui);
+        user-select: none;
+      }
+
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #52b2f8;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 1080px;
+        height: 1920px;
+      }
+
+      /* Full-bleed 3D WebGL Canvas */
+      #webgl-layer {
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      #webgl-canvas {
+        display: block;
+        width: 1080px;
+        height: 1920px;
+      }
+
+      /* 3D-Projected Floating Pinpoint Callouts */
+      #pin-layer {
+        z-index: 30;
+        pointer-events: none;
+      }
+
+      .pin-tag {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(180deg, #ffe26a 0%, #ffbb1a 100%);
+        color: #141b2d;
+        border: 5px solid #141b2d;
+        border-radius: 18px;
+        padding: 10px 24px;
+        font-size: 32px;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: 0 7px 0 #141b2d;
+        opacity: 0;
+      }
+
+      .pin-tag.cyan {
+        background: linear-gradient(180deg, #62c7ff 0%, #2ea8ff 100%);
+      }
+
+      .pin-tag.red {
+        background: linear-gradient(180deg, #ff7070 0%, #ff4444 100%);
+        color: #ffffff;
+      }
+
+      /* Non-Overlapping Upper Telemetry Strip (Y = 282 .. 370) */
+      #top-hud-layer {
+        z-index: 35;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 282px;
+        pointer-events: none;
+      }
+
+      .hud-row {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        max-width: 980px;
+      }
+
+      .hud-pill {
+        background: rgba(20, 27, 45, 0.92);
+        color: #ffffff;
+        border: 5px solid #141b2d;
+        border-radius: 22px;
+        padding: 12px 26px;
+        font-size: 32px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        box-shadow: 0 8px 0 rgba(20, 27, 45, 0.85);
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        white-space: nowrap;
+      }
+
+      .hud-pill.gold {
+        background: linear-gradient(180deg, #ffe066 0%, #ffb714 100%);
+        color: #141b2d;
+      }
+
+      .hud-pill.red {
+        background: linear-gradient(180deg, #ff6262 0%, #e63232 100%);
+        color: #ffffff;
+      }
+
+      .hud-pill.green {
+        background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+        color: #141b2d;
+      }
+
+      .hud-pill.cyan {
+        background: linear-gradient(180deg, #60c6ff 0%, #2596e8 100%);
+        color: #141b2d;
+      }
+
+      /* Hook Title Banner (0.35s .. 3.10s) */
+      #hook-banner-wrap {
+        z-index: 42;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 282px;
+        pointer-events: none;
+      }
+
+      #hook-banner {
+        background: linear-gradient(180deg, #ffe26a 0%, #ffba1a 100%);
+        color: #141b2d;
+        border: 7px solid #141b2d;
+        border-radius: 28px;
+        padding: 20px 44px;
+        font-size: 52px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        text-align: center;
+        line-height: 1.08;
+        box-shadow: 0 12px 0 #141b2d;
+        opacity: 0;
+        transform: scale(0.75);
+      }
+
+      /* Component Reveal Banner ("Name It Last") */
+      #name-banner-layer {
+        z-index: 45;
+        pointer-events: none;
+      }
+
+      #name-banner {
+        position: absolute;
+        left: 50%;
+        top: 282px;
+        background: linear-gradient(180deg, #ffe066 0%, #ffb714 100%);
+        color: #141b2d;
+        border: 6px solid #141b2d;
+        border-radius: 24px;
+        padding: 15px 36px;
+        font-size: 40px;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: 0 10px 0 #141b2d;
+        opacity: 0;
+        transform: translateX(-50%) scale(0.84);
+      }
+
+      #name-banner.danger {
+        background: linear-gradient(180deg, #ff6262 0%, #dc2626 100%);
+        color: #ffffff;
+      }
+
+      /* Bottom-Docked Voltage Difference Instrument Strip */
+      #bottom-dock-layer {
+        z-index: 35;
+        pointer-events: none;
+      }
+
+      .dock-card {
+        position: absolute;
+        left: 72px;
+        right: 72px;
+        bottom: 205px;
+        background: rgba(20, 27, 45, 0.92);
+        border: 6px solid #141b2d;
+        border-radius: 28px;
+        padding: 18px 28px 20px 28px;
+        box-shadow: 0 12px 0 rgba(20, 27, 45, 0.78);
+        display: none;
+      }
+
+      .dock-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .dock-title {
+        font-size: 28px;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #ffc42e;
+      }
+
+      .dock-status {
+        font-size: 27px;
+        font-weight: 900;
+        text-transform: uppercase;
+        color: #4ade80;
+      }
+
+      .meter-ends {
+        display: flex;
+        justify-content: space-between;
+        font-size: 26px;
+        font-weight: 900;
+        color: #e2e8f0;
+        margin-bottom: 10px;
+      }
+
+      .meter-bar-bg {
+        width: 100%;
+        height: 22px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 3px solid #0b101d;
+        border-radius: 99px;
+        overflow: hidden;
+        margin-bottom: 12px;
+      }
+
+      #meter-delta-fill {
+        width: 4%;
+        height: 100%;
+        background: linear-gradient(90deg, #22c55e, #4ade80);
+        border-radius: 99px;
+      }
+
+      #meter-eq {
+        text-align: center;
+        font-size: 34px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        color: #4ade80;
+      }
+
+      /* Sky-Docked Closing Payoff Banner (never covers bottom foreground world!) */
+      #dock-final {
+        top: 155px;
+        bottom: auto;
+        text-align: center;
+        padding: 24px 32px;
+        background: rgba(20, 27, 45, 0.94);
+        border: 6px solid #ffc42e;
+      }
+
+      #dock-final .final-main {
+        font-size: 48px;
+        font-weight: 900;
+        color: #ffc42e;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      #dock-final .final-sub {
+        margin-top: 8px;
+        font-size: 30px;
+        font-weight: 800;
+        color: #ffffff;
+      }
+
+      /* Top-Center Word-by-Word Whisper Captions (34px gap, 10px stroke, 1.06 pop, ZERO filter:drop-shadow!) */
+      #captions-layer {
+        z-index: 50;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 118px 54px 0 54px;
+        pointer-events: none;
+      }
+
+      #caption-box {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 12px 34px;
+        max-width: 970px;
+        min-height: 120px;
+        text-align: center;
+      }
+
+      .cap-word {
+        display: inline-block;
+        font-size: 58px;
+        font-weight: 900;
+        line-height: 1.14;
+        letter-spacing: 0.01em;
+        color: #ffffff;
+        -webkit-text-stroke: 10px #101726;
+        paint-order: stroke fill;
+        text-shadow: 0 7px 0 rgba(16, 23, 38, 0.85);
+        transform-origin: center bottom;
+      }
+
+      .cap-word.active {
+        color: #ffd43b;
+        transform: scale(1.06) translateY(-3px);
+      }
+
+      .cap-word.danger {
+        color: #ff5454;
+      }
+
+      .cap-word.danger.active {
+        color: #ff2e2e;
+        -webkit-text-stroke: 11px #101726;
+        transform: scale(1.07) translateY(-4px);
+      }
+
+      /* Bottom Chapter Pill & Progress Bar */
+      #progress-wrap {
+        z-index: 55;
+        pointer-events: none;
+      }
+
+      #progress-track {
+        position: absolute;
+        left: 72px;
+        right: 72px;
+        bottom: 76px;
+        height: 14px;
+        background: rgba(20, 27, 45, 0.35);
+        border: 3px solid #141b2d;
+        border-radius: 99px;
+        overflow: hidden;
+      }
+
+      #progress-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #ffc42e 0%, #2ea8ff 100%);
+        border-radius: 99px;
+      }
+
+      #chapter-pill {
+        position: absolute;
+        left: 72px;
+        bottom: 108px;
+        background: rgba(20, 27, 45, 0.92);
+        color: #ffffff;
+        border: 3px solid #141b2d;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 7px 22px;
+        border-radius: 99px;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="102.0"
+      data-width="1080"
+      data-height="1920"
+    >
+      <!-- AUDIO TRACKS -->
+      <audio
+        id="audio-voice"
+        class="clip"
+        src="assets/voice.mp3"
+        data-start="0"
+        data-duration="102.0"
+        data-volume="1.0"
+        data-track-index="10"
+      ></audio>
+      <audio
+        id="audio-music"
+        class="clip"
+        src="assets/music.mp3"
+        data-start="0"
+        data-duration="102.0"
+        data-volume="0.45"
+        data-track-index="11"
+      ></audio>
+      <audio
+        id="audio-sfx"
+        class="clip"
+        src="assets/sfx.mp3"
+        data-start="0"
+        data-duration="102.0"
+        data-volume="0.65"
+        data-track-index="12"
+      ></audio>
+
+      <!-- FULL-BLEED 3D CEL-SHADED THREE.JS WEBGL WORLD -->
+      <div id="webgl-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="0">
+        <canvas id="webgl-canvas" width="1080" height="1920" data-layout-allow-overflow="true"></canvas>
+      </div>
+
+      <!-- 3D-PROJECTED FLOATING CALLOUT PINS -->
+      <div id="pin-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="1">
+        <svg id="pin-svg" viewBox="0 0 1080 1920" width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
+          <g id="pin-line-1" opacity="0">
+            <line id="pl1" x1="0" y1="0" x2="0" y2="0" stroke="#141B2D" stroke-width="6" stroke-linecap="round" />
+            <circle id="pd1" cx="0" cy="0" r="11" fill="#FFC42E" stroke="#141B2D" stroke-width="5" />
+          </g>
+          <g id="pin-line-2" opacity="0">
+            <line id="pl2" x1="0" y1="0" x2="0" y2="0" stroke="#141B2D" stroke-width="6" stroke-linecap="round" />
+            <circle id="pd2" cx="0" cy="0" r="11" fill="#2EA8FF" stroke="#141B2D" stroke-width="5" />
+          </g>
+        </svg>
+        <div id="pin-tag-1" class="pin-tag">PART A</div>
+        <div id="pin-tag-2" class="pin-tag cyan">PART B</div>
+      </div>
+
+      <!-- COMPACT UPPER TELEMETRY PILL STRIP -->
+      <div id="top-hud-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="2">
+        <div id="hud-main" class="hud-row">
+          <div id="hud-pill-primary" class="hud-pill gold">STATUS</div>
+          <div id="hud-pill-secondary" class="hud-pill cyan" style="display: none">METRIC</div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-DOCKED ENGINEERING INSTRUMENT STRIP -->
+      <div id="bottom-dock-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="3">
+        <div id="dock-meter" class="dock-card">
+          <div class="dock-head">
+            <div id="meter-title" class="dock-title">POTENTIAL DIFFERENCE (ΔV)</div>
+            <div id="meter-status" class="dock-status">CURRENT: 0.0 A</div>
+          </div>
+          <div class="meter-ends">
+            <span id="meter-left-label">LEFT FOOT: 400 kV</span>
+            <span id="meter-right-label">RIGHT FOOT: 400 kV</span>
+          </div>
+          <div class="meter-bar-bg">
+            <div id="meter-delta-fill"></div>
+          </div>
+          <div id="meter-eq">400,000 V − 400,000 V = 0 V</div>
+        </div>
+
+        <!-- Sky-Docked Hero Closing Title Card (final 3.0s) -->
+        <div id="dock-final" class="dock-card">
+          <div class="final-main">IT'S THE DIFFERENCE</div>
+          <div class="final-sub">400,000 V WITH ΔV = 0 V → ZERO CURRENT</div>
+        </div>
+      </div>
+
+      <!-- HOOK TITLE OVERLAY (Pop-in at 0.35s, clean early exit 3.10s) -->
+      <div id="hook-banner-wrap" class="clip" data-start="0" data-duration="5.0" data-track-index="4">
+        <div id="hook-banner">400,000 VOLTS.<br />ZERO DEATHS.</div>
+      </div>
+
+      <!-- COMPONENT REVEAL BANNER ("NAME IT LAST") -->
+      <div id="name-banner-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="5">
+        <div id="name-banner">EQUIPOTENTIAL</div>
+      </div>
+
+      <!-- TOP-CENTER WORD-BY-WORD CAPTIONS -->
+      <div id="captions-layer" class="clip" data-start="0" data-duration="102.0" data-track-index="6">
+        <div id="caption-box"></div>
+      </div>
+
+      <!-- BOTTOM CHAPTER PILL & PROGRESS BAR -->
+      <div id="progress-wrap" class="clip" data-start="0" data-duration="102.0" data-track-index="7">
+        <div id="chapter-pill">01 · THE 400 kV PUZZLE</div>
+        <div id="progress-track">
+          <div id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const rootEl = document.getElementById("root");
+        const DURATION = parseFloat(rootEl.getAttribute("data-duration")) || 102.0;
+        const captions = window.__CAPTIONS || [];
+        const el = (id) => document.getElementById(id);
+
+        const world = window.initWorld3D
+          ? window.initWorld3D(el("webgl-canvas"))
+          : { update: function () {}, project: function () { return { x: 540, y: 960, visible: false }; } };
+
+        function clamp01(v) {
+          return v < 0 ? 0 : v > 1 ? 1 : v;
+        }
+        function lerp(a, b, u) {
+          return a + (b - a) * clamp01(u);
+        }
+
+        const CHAPTERS = [
+          [0.0, "01 · THE 400 kV PUZZLE"],
+          [8.95, "02 · VOLTAGE DIFFERENCE"],
+          [30.4, "03 · BRIDGING TO GROUND"],
+          [42.8, "04 · WHY HUMANS DIE"],
+          [54.4, "05 · HELICOPTER LINEMEN"],
+          [81.2, "06 · WALL OUTLET PHYSICS"],
+          [92.0, "07 · IT'S THE DIFFERENCE"],
+        ];
+
+        // Name-It-Last Gold / Red Banners (top-docked -> hides top telemetry automatically!)
+        const NAME_BANNERS = [
+          { start: 28.85, end: 30.55, text: "EQUIPOTENTIAL · ΔV = 0 V", pos: "top" },
+          { start: 52.35, end: 54.15, text: "PATH TO GROUND", pos: "top", danger: true },
+          { start: 63.55, end: 65.20, text: "FARADAY SUIT", pos: "top" },
+          { start: 79.55, end: 81.05, text: "LIVE-LINE BONDING", pos: "top" },
+          { start: 90.25, end: 91.90, text: "DON'T TRY IT!", pos: "top", danger: true },
+        ];
+
+        // 3D-Projected Floating Pinpoint Callouts — EVERY pin fades >= 0.5s BEFORE camera leaves!
+        const PINS = [
+          // Beat 2: Bird Feet & Bypass Flow
+          { slot: 1, s: 14.7, e: 19.8, text: "400,000 V", cls: "", wx: -0.25, wy: 20.55, wz: 3.2, ox: -220, oy: 170 },
+          { slot: 2, s: 14.9, e: 19.8, text: "400,000 V", cls: "", wx: 0.25, wy: 20.55, wz: 3.2, ox: 220, oy: 170 },
+          { slot: 1, s: 24.8, e: 28.2, text: "CURRENT BYPASSES BIRD", cls: "", wx: 0.0, wy: 20.3, wz: 3.2, ox: 0, oy: 190 },
+
+          // Beat 3: Eagle Wire vs Grounded Steel Cross-Arm + Wingtip Contact (100% clear of towerPlaque & HUD!)
+          { slot: 1, s: 32.7, e: 36.4, text: "400 kV WIRE", cls: "", wx: 21.55, wy: 21.28, wz: 3.2, ox: -175, oy: 175 },
+          { slot: 2, s: 33.4, e: 36.4, text: "0 V STEEL TOWER", cls: "cyan", wx: 24.0, wy: 24.15, wz: 3.2, ox: -20, oy: -175 },
+          {
+            slot: 1,
+            s: 37.5,
+            e: 42.1,
+            text: "ΔV = 400,000 V!",
+            cls: "red",
+            track: function () { return world.getEagleWingTip ? world.getEagleWingTip() : null; },
+            ox: -195,
+            oy: -175,
+          },
+
+          // Beat 4: Grounded Human & Metal Ladder
+          { slot: 2, s: 44.9, e: 48.8, text: "0 V EARTH GROUND", cls: "cyan", wx: 50.0, wy: 0.5, wz: 17.6, ox: -170, oy: 140 },
+          { slot: 1, s: 48.0, e: 50.1, text: "METAL LADDER", cls: "", wx: 50.6, wy: 4.8, wz: 17.1, ox: 200, oy: -120 },
+          { slot: 1, s: 50.6, e: 52.7, text: "400 kV → 0 V SURGE", cls: "red", wx: 50.2, wy: 3.4, wz: 17.4, ox: 185, oy: -135 },
+
+          // Beat 5: Helicopter Faraday Suit, Bonding Wand & Clamp
+          { slot: 2, s: 62.0, e: 65.1, text: "SILVER FARADAY SUIT", cls: "cyan", wx: -23.65, wy: 21.8, wz: 6.05, ox: -165, oy: -195 },
+          {
+            slot: 1,
+            s: 66.1,
+            e: 68.5,
+            text: "BONDING WAND",
+            cls: "",
+            track: function () { return world.getWandTip ? world.getWandTip() : null; },
+            ox: -155,
+            oy: -175,
+          },
+          { slot: 2, s: 68.9, e: 72.7, text: "CHARGING TO 400 kV", cls: "cyan", wx: -23.6, wy: 20.8, wz: 3.45, ox: -160, oy: -195 },
+          { slot: 1, s: 74.5, e: 79.0, text: "CLAMPED · ΔV = 0 V", cls: "", wx: -23.6, wy: 20.6, wz: 3.2, ox: -150, oy: -190 },
+
+          // Beat 6: Phone Charger Outlet Pins — pointing squarely onto exposed visible 120V & 0V wall slots!
+          { slot: 1, s: 85.4, e: 89.2, text: "LIVE 120 V PIN", cls: "", wx: -56.60, wy: 4.18, wz: 22.38, ox: -195, oy: -175 },
+          { slot: 2, s: 85.7, e: 89.2, text: "0 V NEUTRAL", cls: "cyan", wx: -55.78, wy: 4.18, wz: 22.38, ox: 185, oy: -175 },
+        ];
+
+        const FINAL_CARD_START = DURATION - 3.0;
+
+        const capBox = el("caption-box");
+        const nameBanner = el("name-banner");
+        const chapterPill = el("chapter-pill");
+        const progressFill = el("progress-fill");
+
+        function updatePins(t) {
+          for (let slot = 1; slot <= 2; slot++) {
+            const tag = el("pin-tag-" + slot);
+            const lineG = el("pin-line-" + slot);
+            const line = el("pl" + slot);
+            const dot = el("pd" + slot);
+            let active = null;
+            for (let i = 0; i < PINS.length; i++) {
+              if (PINS[i].slot === slot && t >= PINS[i].s && t <= PINS[i].e) {
+                active = PINS[i];
+                break;
+              }
+            }
+            if (!active) {
+              tag.style.opacity = "0";
+              lineG.setAttribute("opacity", "0");
+              continue;
+            }
+            let wx = active.wx;
+            let wy = active.wy;
+            let wz = active.wz;
+            if (typeof active.track === "function") {
+              const tp = active.track(t);
+              if (tp) {
+                wx = tp.x;
+                wy = tp.y;
+                wz = tp.z;
+              }
+            }
+            const projFn = world.project || world.projectToScreen;
+            const p = projFn ? projFn(wx, wy, wz) : null;
+            if (!p || !p.visible) {
+              tag.style.opacity = "0";
+              lineG.setAttribute("opacity", "0");
+              continue;
+            }
+            const op = Math.min(clamp01((t - active.s) / 0.22), clamp01((active.e - t) / 0.18));
+            const ax = Math.max(120, Math.min(960, p.x));
+            const ay = Math.max(470, Math.min(1340, p.y));
+            const lx = Math.max(225, Math.min(855, ax + (active.ox || 0)));
+            const ly = Math.max(455, Math.min(1320, ay + (active.oy || -180)));
+
+            tag.textContent = active.text;
+            tag.className = "pin-tag" + (active.cls ? " " + active.cls : "");
+            tag.style.left = lx.toFixed(1) + "px";
+            tag.style.top = ly.toFixed(1) + "px";
+            tag.style.opacity = op.toFixed(3);
+
+            line.setAttribute("x1", ax.toFixed(1));
+            line.setAttribute("y1", ay.toFixed(1));
+            line.setAttribute("x2", lx.toFixed(1));
+            line.setAttribute("y2", ly.toFixed(1));
+            dot.setAttribute("cx", ax.toFixed(1));
+            dot.setAttribute("cy", ay.toFixed(1));
+            lineG.setAttribute("opacity", op.toFixed(3));
+          }
+        }
+
+        let lastPhraseIdx = -2;
+        let lastActiveWordIdx = -2;
+
+        function updateCaptions(t) {
+          let pIdx = -1;
+          for (let i = 0; i < captions.length; i++) {
+            if (t >= captions[i].start && t <= captions[i].end) {
+              pIdx = i;
+              break;
+            }
+          }
+          if (pIdx === -1) {
+            if (lastPhraseIdx !== -1) {
+              capBox.innerHTML = "";
+              lastPhraseIdx = -1;
+              lastActiveWordIdx = -1;
+            }
+            return;
+          }
+          const phrase = captions[pIdx];
+          let wIdx = phrase.words.length - 1;
+          for (let j = 0; j < phrase.words.length; j++) {
+            if (t <= phrase.words[j].e + 0.04) {
+              wIdx = j;
+              break;
+            }
+          }
+          if (pIdx !== lastPhraseIdx) {
+            lastPhraseIdx = pIdx;
+            lastActiveWordIdx = wIdx;
+            let html = "";
+            for (let j = 0; j < phrase.words.length; j++) {
+              const cls = "cap-word" + (phrase.danger ? " danger" : "") + (j === wIdx ? " active" : "");
+              html += '<span class="' + cls + '">' + phrase.words[j].w + "</span>";
+            }
+            capBox.innerHTML = html;
+            return;
+          }
+          if (wIdx === lastActiveWordIdx) return;
+          lastActiveWordIdx = wIdx;
+          const spans = capBox.children;
+          for (let j = 0; j < spans.length; j++) {
+            spans[j].classList.toggle("active", j === wIdx);
+          }
+        }
+
+        function updateNameBanner(t) {
+          let active = null;
+          for (let i = 0; i < NAME_BANNERS.length; i++) {
+            if (t >= NAME_BANNERS[i].start && t <= NAME_BANNERS[i].end) {
+              active = NAME_BANNERS[i];
+              break;
+            }
+          }
+          if (!active) {
+            nameBanner.style.opacity = "0";
+            return null;
+          }
+          nameBanner.textContent = active.text;
+          nameBanner.className = active.danger ? "danger" : "";
+          if (active.pos === "top") {
+            nameBanner.style.top = "282px";
+            nameBanner.style.bottom = "auto";
+          } else {
+            nameBanner.style.top = "auto";
+            nameBanner.style.bottom = "220px";
+          }
+          const dt = t - active.start;
+          const rem = active.end - t;
+          let sc = 1.0;
+          let op = 1.0;
+          if (dt < 0.22) {
+            const u = dt / 0.22;
+            sc = u < 0.7 ? lerp(0.8, 1.06, u / 0.7) : lerp(1.06, 1.0, (u - 0.7) / 0.3);
+            op = clamp01(u * 2.5);
+          } else if (rem < 0.16) {
+            op = clamp01(rem / 0.16);
+            sc = lerp(0.92, 1.0, op);
+          }
+          nameBanner.style.opacity = op.toFixed(3);
+          nameBanner.style.transform =
+            "translateX(-50%) translateY(" + ((1 - op) * 16).toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
+          return active.pos;
+        }
+
+        function setDisplay(id, show, mode) {
+          el(id).style.display = show ? mode || "block" : "none";
+        }
+
+        function renderAtTime(t) {
+          world.update(t);
+
+          progressFill.style.width = ((t / DURATION) * 100).toFixed(2) + "%";
+          let chName = CHAPTERS[0][1];
+          for (let i = 0; i < CHAPTERS.length; i++) {
+            if (t >= CHAPTERS[i][0]) chName = CHAPTERS[i][1];
+          }
+          chapterPill.textContent = chName;
+
+          updateCaptions(t);
+          const bannerPos = updateNameBanner(t);
+          updatePins(t);
+
+          const topClear = bannerPos !== "top";
+          if (typeof world.updateHUD === "function") {
+            world.updateHUD(t, { topClear: topClear, setDisplay: setDisplay, el: el });
+          }
+
+          // Sky-Docked Hero Closing Title Card (last 3.0s)
+          const finalVis = t >= FINAL_CARD_START;
+          setDisplay("dock-final", finalVis);
+          if (finalVis) {
+            const fu = clamp01((t - FINAL_CARD_START) / 0.32);
+            const df = el("dock-final");
+            df.style.opacity = fu.toFixed(3);
+            df.style.transform =
+              "translateY(" + ((1 - fu) * -18).toFixed(1) + "px) scale(" + lerp(0.92, 1.0, fu).toFixed(3) + ")";
+          }
+        }
+
+        const tl = gsap.timeline({
+          paused: true,
+          onUpdate: function () {
+            renderAtTime(tl.time());
+          },
+        });
+
+        tl.to({}, { duration: DURATION }, 0);
+
+        tl.fromTo(
+          "#hook-banner",
+          { opacity: 0, scale: 0.72, y: 24 },
+          { opacity: 1, scale: 1.0, y: 0, duration: 0.28, ease: "back.out(1.7)" },
+          0.35
+        );
+        tl.to(
+          "#hook-banner",
+          { opacity: 0, scale: 0.9, y: -18, duration: 0.24, ease: "power2.in" },
+          3.1
+        );
+
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+        renderAtTime(0);
+      })();
+    </script>
+  </body>
+</html>
